@@ -16,10 +16,10 @@ Two dev/ramdisk defconfigs build the initramfs used for bring-up/debug:
 
 The resulting uncompressed initramfs is output/images/rootfs.cpio.
 
-Three NOR-firmware defconfigs additionally build OpenSBI fw_jump
-(YuzukiHD/opensbi sun252i-f101), the Linux Image/dtb (YuzukiHD/linux-mainline
-sun252i_f101_7.2) and a SquashFS (xz) rootfs, then assemble the flashable
-16 MiB output/images/yuzukineko-nor.img:
+Three NOR-firmware defconfigs each select a SyterKit SPI bootloader,
+OpenSBI fw_jump (YuzukiHD/opensbi sun252i-f101), the Linux Image/dtb
+(YuzukiHD/linux-mainline sun252i_f101_7.2), and a SquashFS (xz) rootfs, then
+assemble the flashable 16 MiB output/images/yuzukineko-nor.img:
 
   defconfig                                      --arch  bootloader
   yuzukihd_yuzukineko_nor_defconfig              rv32    spinor-boot_spi.bin
@@ -31,20 +31,24 @@ sun252i_f101_7.2) and a SquashFS (xz) rootfs, then assemble the flashable
   yuzukihd_yuzukineko_xuantie_nor_defconfig      sun252i_f101_yuzukineko                sun252i-f101-yuzukineko.dtb
   yuzukihd_yuzukineko_rv64i_nor_defconfig        sun252i_f101_rv64_yuzukineko           sun252i-f101-yuzukineko-rv64i.dtb
 
-Board support files live in bin/ (fixed binaries, e.g. spinor-boot_spi.bin),
-scripts/ (post-image-nor.sh) and overlay/ (content merged into the rootfs).
+The internal-musl F101 NOR defconfigs use the x86_64 Xuantie-900 ELF/Newlib
+toolchain. The Xuantie musl32 NOR defconfig reuses its rootfs toolchain.
+BR2_TARGET_SYTERKIT_DEFCONFIG names the SyterKit defconfig target;
+BR2_TARGET_SYTERKIT_IMAGE is the binary path relative to SyterKit's output
+directory. Its parent directory names the make target, and its basename is
+installed in output/images. The NOR script expects the filenames below.
 The post-image script requires an architecture after the images directory:
 
-  --arch rv32   selects bin/spinor-boot_spi.bin and
+  --arch rv32   selects output/images/spinor-boot_spi.bin and
                 sun252i-f101-yuzukineko.dtb
-  --arch rv64i  selects bin/spinor-boot-rv64i_spi.bin and
+  --arch rv64i  selects output/images/spinor-boot-rv64i_spi.bin and
                 sun252i-f101-yuzukineko-rv64i.dtb
 
 Each NOR defconfig supplies the matching argument through
 BR2_ROOTFS_POST_IMAGE_SCRIPT_ARGS.
 
 NOR layout produced by board/yuzukihd/yuzukineko/scripts/post-image-nor.sh:
-  0x000000 bootloader  bin/spinor-boot_spi.bin  (SyterKit, 48 KiB)
+  0x000000 bootloader  spinor-boot{,-rv64i}_spi.bin  (SyterKit, 48 KiB)
   0x010000 device tree sun252i-f101-yuzukineko.dtb  (256 KiB)
   0x050000 fw_jump.bin OpenSBI fw_jump      (512 KiB)
   0x0d0000 Image       Linux kernel         (6 MiB)

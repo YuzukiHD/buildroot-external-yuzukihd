@@ -13,6 +13,7 @@ this; see the [Buildroot manual](https://buildroot.org/downloads/manual/manual.h
 ```
 configs/    board defconfigs (make BR2_EXTERNAL=<this dir> <name>_defconfig)
 board/      board support files: readme, rootfs overlays, post-build scripts
+boot/       bootloaders built as part of the firmware image
 package/    custom packages (each in package/<name>/)
 external.desc / Config.in / external.mk   BR2_EXTERNAL plumbing
 ```
@@ -35,17 +36,31 @@ external.desc / Config.in / external.mk   BR2_EXTERNAL plumbing
     toolchain; builds an RV64I dev initramfs (`rootfs.cpio`)
   - `configs/yuzukihd_yuzukineko_rv64i_nor_defconfig` — internal musl
     toolchain; builds the RV64I **NOR firmware** image
-- The NOR defconfigs build OpenSBI `fw_jump.bin` (`YuzukiHD/opensbi`,
-  `sun252i-f101` branch, generic platform + `sun252i-f101` defconfig) and
-  the Linux `Image`/dtb (`YuzukiHD/linux-mainline`, `sun252i_f101_7.2`,
-  defconfig `sun252i_f101_yuzukineko`), then
+- Each NOR defconfig selects its SyterKit defconfig target and binary path
+  (`BR2_TARGET_SYTERKIT_DEFCONFIG` and `BR2_TARGET_SYTERKIT_IMAGE`). It builds
+  the selected bootloader (`spinor-boot_spi.bin` or
+  `spinor-boot-rv64i_spi.bin`), OpenSBI `fw_jump.bin` (`YuzukiHD/opensbi`,
+  `sun252i-f101` branch, generic platform + `sun252i-f101` defconfig), and
+  the Linux `Image`/dtb
+  (`YuzukiHD/linux-mainline`, `sun252i_f101_7.2`, defconfig
+  `sun252i_f101_yuzukineko`), then
   `board/yuzukihd/yuzukineko/scripts/post-image-nor.sh` assembles
   `images/yuzukineko-nor.img` (16 MiB). Board support files live under
-  `board/yuzukihd/yuzukineko/{bin,scripts,overlay}` (binaries / packaging
-  scripts / rootfs-overlay content merged into the rootfs).
+  `board/yuzukihd/yuzukineko/{scripts,overlay}` (packaging scripts and
+  rootfs-overlay content merged into the rootfs).
+
+  SyterKit supports ARM32 and RISC-V. It is pinned to a source commit for
+  reproducibility. By default it uses the rootfs cross-compiler; the compiler
+  must support the CPU selected by the SyterKit defconfig. The F101 NOR
+  defconfigs built with Buildroot's internal musl toolchain select the x86_64
+  Xuantie-900 ELF/Newlib V3.2.0 toolchain used by SyterKit CI for its
+  C907-specific compiler flags. The Xuantie musl32 NOR defconfig reuses its
+  rootfs toolchain. The binary path is relative to SyterKit's output directory;
+  its parent directory is the SyterKit make target, and its basename is
+  installed under `images/`.
 
   ```
-  0x000000  bootloader    board/yuzukihd/yuzukineko/bin/spinor-boot_spi.bin
+  0x000000  bootloader    images/spinor-boot_spi.bin
                           (SyterKit, 48 KiB, loaded by BROM)
   0x010000  device tree   sun252i-f101-yuzukineko.dtb   (reserved 256 KiB)
   0x050000  fw_jump.bin   OpenSBI fw_jump               (reserved 512 KiB)
@@ -58,17 +73,18 @@ external.desc / Config.in / external.mk   BR2_EXTERNAL plumbing
   (`sun252i-f101-yuzukineko.dts`, `flash@0/partitions`).
 - Board dir: `board/yuzukihd/yuzukineko/` (see `readme.txt`)
 
-## Adding a custom package
+## Adding Custom Software
 
-1. Create `package/<name>/Config.in` and `package/<name>/<name>.mk`.
+1. Add a bootloader below `boot/`, or a target/host package below `package/`.
 2. Reference `Config.in` from the root `Config.in` of this tree.
-3. Enable it in a defconfig.
+3. Add its makefile glob to `external.mk` if its directory is not covered.
+4. Enable it in a defconfig.
 
 ## Building
 
 ```sh
 make -C <path-to-upstream-buildroot> O=<build-dir> \
     BR2_EXTERNAL=/path/to/buildroot-external-yuzukihd \
-    yuzukihd_yuzukineko_xuantie_ramdisk_defconfig
+    yuzukihd_yuzukineko_nor_defconfig
 make -C <path-to-upstream-buildroot> O=<build-dir>
 ```

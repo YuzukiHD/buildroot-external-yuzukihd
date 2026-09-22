@@ -26,7 +26,6 @@ if [ "$#" -ne 3 ] || [ "$2" != "--arch" ]; then
 fi
 
 BINARIES_DIR="$1"
-BOARD_DIR="$(dirname "$0")/.."
 
 case "$3" in
 	rv32)
@@ -46,7 +45,7 @@ case "$3" in
 esac
 
 IMG="$BINARIES_DIR/yuzukineko-nor.img"
-BOOT="$BOARD_DIR/bin/$BOOT_NAME"
+BOOT="$BINARIES_DIR/$BOOT_NAME"
 DTB="$BINARIES_DIR/$DTB_NAME"
 FW="$BINARIES_DIR/fw_jump.bin"
 IMAGE="$BINARIES_DIR/Image"
@@ -100,7 +99,7 @@ row() {
 
 echo "== $IMG : 16 MiB SPI NOR image ($ARCH_DESC) =="
 row REGION OFFSET SIZE LIMIT CONTENT
-row bootloader 0x000000 "$(kib "$(wc -c <"$BOOT")") KiB" "<64K" "bin/$(basename "$BOOT")"
+row bootloader 0x000000 "$(kib "$(wc -c <"$BOOT")") KiB" "<64K" "$(basename "$BOOT")"
 row dtb        0x010000 "$(kib "$(wc -c <"$DTB")") KiB" "<256K" "$(basename "$DTB")"
 row fw_jump    0x050000 "$(kib "$(wc -c <"$FW")") KiB" "<512K" "$(basename "$FW")"
 row Image      0x0d0000 "$(kib "$(wc -c <"$IMAGE")") KiB" "<6M" "$(basename "$IMAGE")"

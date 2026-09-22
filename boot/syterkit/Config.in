@@ -1,0 +1,49 @@
+menuconfig BR2_TARGET_SYTERKIT
+	bool "SyterKit"
+	depends on BR2_arm || BR2_riscv
+	help
+	  SyterKit is a bare-metal firmware framework and bootloader
+	  toolkit for Allwinner SoCs.
+
+	  https://github.com/YuzukiHD/SyterKit
+
+if BR2_TARGET_SYTERKIT
+
+choice
+	prompt "SyterKit toolchain"
+	default BR2_TARGET_SYTERKIT_USE_TARGET_TOOLCHAIN
+
+config BR2_TARGET_SYTERKIT_USE_TARGET_TOOLCHAIN
+	bool "Use rootfs toolchain"
+	help
+	  Build SyterKit with the same cross-compiler used for the
+	  root filesystem. The compiler must support the CPU and ISA
+	  selected by the SyterKit defconfig.
+
+config BR2_TARGET_SYTERKIT_USE_XUANTIE_TOOLCHAIN
+	bool "Use Xuantie bare-metal toolchain"
+	depends on BR2_riscv
+	depends on BR2_HOSTARCH = "x86_64"
+	help
+	  Use the downloaded Xuantie-900 ELF/Newlib toolchain for
+	  boards requiring its RISC-V CPU extensions.
+
+endchoice
+
+config BR2_TARGET_SYTERKIT_DEFCONFIG
+	string "SyterKit defconfig target"
+	help
+	  Make target for an in-tree SyterKit defconfig, including the
+	  _defconfig suffix, for example
+	  yuzukineko_rv32_sram_defconfig.
+
+config BR2_TARGET_SYTERKIT_IMAGE
+	string "SyterKit binary path"
+	help
+	  Path to the binary relative to SyterKit's O= build directory,
+	  for example build/yuzukineko/app_sram/spinor-boot/
+	  spinor-boot_spi.bin. The parent directory name is used as the
+	  make target; the binary is copied to output/images under its
+	  original filename.
+
+endif
