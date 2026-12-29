@@ -6,7 +6,7 @@
 # Region layout (fixed, mirrors the architecture-specific kernel MTD partition
 # table and the SyterKit spinor-boot reader):
 #	0x000000  bootloader  spinor-boot_spi.bin   (<= 64 KiB, loaded by BROM)
-#	0x010000  device tree architecture-specific DTB (256 KiB)
+#	0x010000  device tree architecture/PSRAM-specific DTB (256 KiB)
 #	0x050000  fw_jump     fw_jump.bin (OpenSBI, 512 KiB)
 #	0x0d0000  Image       arch/riscv/boot/Image (kernel, 6 MiB)
 #	0x6d0000  rootfs      rootfs.squashfs (written at its real size;
@@ -14,37 +14,86 @@
 #	0xf00000  overlay     last 1 MiB, erased (0xFF), for a JFFS2 overlayfs
 #	                      upper on the device
 #
-# Called by Buildroot as a post-image script. The architecture selects the
-# matching BROM bootloader and device tree:
-#   rv32   spinor-boot_spi.bin        sun252i-f101-yuzukineko.dtb
-#   rv64i  spinor-boot-rv64i_spi.bin  sun252i-f101-yuzukineko-rv64i.dtb
+# Called by Buildroot as a post-image script:
+#   post-image-nor.sh <images-dir> --arch <rv32|rv64i> [--psram <s3|s4>]
+#
+# --arch selects the BROM bootloader and the RV32/RV64I kernel flavour.
+# --psram selects the PSRAM part; it defaults to s3 and picks the matching
+# devicetree and output image name:
+#   rv32   s3  spinor-boot_spi.bin        sun252i-f101-yuzukineko.dtb
+#   rv32   s4  spinor-boot_spi.bin        sun252i-f101-yuzukineko-s4.dtb
+#   rv64i  s3  spinor-boot-rv64i_spi.bin  sun252i-f101-yuzukineko-rv64i.dtb
+#   rv64i  s4  spinor-boot-rv64i_spi.bin  sun252i-f101-yuzukineko-rv64i-s4.dtb
 set -e
 
-if [ "$#" -ne 3 ] || [ "$2" != "--arch" ]; then
-	echo "usage: post-image-nor.sh <images-dir> --arch <rv32|rv64i>" >&2
+usage() {
+	echo "usage: post-image-nor.sh <images-dir> --arch <rv32|rv64i> [--psram <s3|s4>]" >&2
 	exit 1
+}
+
+if [ "$#" -lt 3 ]; then
+	usage
 fi
 
 BINARIES_DIR="$1"
+shift
+ARCH=""
+PSRAM="s3"
 
-case "$3" in
+while [ "$#" -gt 0 ]; do
+	case "$1" in
+	--arch)
+		[ "$#" -ge 2 ] || usage
+		ARCH="$2"
+		shift 2
+		;;
+	--psram)
+		[ "$#" -ge 2 ] || usage
+		PSRAM="$2"
+		shift 2
+		;;
+	*)
+		echo "post-image-nor.sh: unknown argument '$1'" >&2
+		usage
+		;;
+	esac
+done
+
+case "$ARCH" in
 	rv32)
 		BOOT_NAME="spinor-boot_spi.bin"
-		DTB_NAME="sun252i-f101-yuzukineko.dtb"
+		DTB_BASE="sun252i-f101-yuzukineko"
 		ARCH_DESC="RV32 (C907 / ilp32)"
 		;;
 	rv64i)
 		BOOT_NAME="spinor-boot-rv64i_spi.bin"
-		DTB_NAME="sun252i-f101-yuzukineko-rv64i.dtb"
+		DTB_BASE="sun252i-f101-yuzukineko-rv64i"
 		ARCH_DESC="RV64I (lp64)"
 		;;
 	*)
-		echo "post-image-nor.sh: unsupported architecture '$3' (expected rv32 or rv64i)" >&2
+		echo "post-image-nor.sh: unsupported architecture '$ARCH' (expected rv32 or rv64i)" >&2
 		exit 1
 		;;
 esac
 
-IMG="$BINARIES_DIR/yuzukineko-nor.img"
+case "$PSRAM" in
+	s3)
+		DTB_NAME="$DTB_BASE.dtb"
+		IMG_SUFFIX=""
+		PSRAM_DESC="F101S3 16 MiB APS128M"
+		;;
+	s4)
+		DTB_NAME="$DTB_BASE-s4.dtb"
+		IMG_SUFFIX="-s4"
+		PSRAM_DESC="F101S4 32 MiB W958"
+		;;
+	*)
+		echo "post-image-nor.sh: unsupported PSRAM variant '$PSRAM' (expected s3 or s4)" >&2
+		exit 1
+		;;
+esac
+
+IMG="$BINARIES_DIR/yuzukineko${IMG_SUFFIX}-nor.img"
 BOOT="$BINARIES_DIR/$BOOT_NAME"
 DTB="$BINARIES_DIR/$DTB_NAME"
 FW="$BINARIES_DIR/fw_jump.bin"
@@ -97,7 +146,7 @@ row() {
 	printf '  %-10s  %-9s  %9s  %-7s  %s\n' "$1" "$2" "$3" "$4" "$5"
 }
 
-echo "== $IMG : 16 MiB SPI NOR image ($ARCH_DESC) =="
+echo "== $IMG : 16 MiB SPI NOR image ($ARCH_DESC, $PSRAM_DESC) =="
 row REGION OFFSET SIZE LIMIT CONTENT
 row bootloader 0x000000 "$(kib "$(wc -c <"$BOOT")") KiB" "<64K" "$(basename "$BOOT")"
 row dtb        0x010000 "$(kib "$(wc -c <"$DTB")") KiB" "<256K" "$(basename "$DTB")"

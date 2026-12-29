@@ -1,0 +1,30 @@
+choice
+	prompt "YuzukiNeko PSRAM variant"
+	default BR2_BOARD_YUZUKINEKO_PSRAM_S3
+	help
+	  Select the PSRAM fitted on the board.
+
+	  F101S3 (YuzukiNeko V1.3/V1.4) carries a 16 MiB APS128M PSRAM;
+	  F101S4 (V1.5/V1.6) carries a 32 MiB W958 PSRAM. The selection
+	  sets the SyterKit PSRAM parameter table and the Linux
+	  devicetree memory size.
+
+config BR2_BOARD_YUZUKINEKO_PSRAM_S3
+	bool "F101S3 (16 MiB APS128M)"
+
+config BR2_BOARD_YUZUKINEKO_PSRAM_S4
+	bool "F101S4 (32 MiB W958)"
+
+endchoice
+
+config BR2_BOARD_YUZUKINEKO_DTS_NAME
+	string
+	default "sun252i-f101-yuzukineko-rv64i-s4" if BR2_ARCH_IS_64 && BR2_BOARD_YUZUKINEKO_PSRAM_S4
+	default "sun252i-f101-yuzukineko-rv64i" if BR2_ARCH_IS_64
+	default "sun252i-f101-yuzukineko-s4" if BR2_BOARD_YUZUKINEKO_PSRAM_S4
+	default "sun252i-f101-yuzukineko"
+
+config BR2_BOARD_YUZUKINEKO_PSRAM
+	string
+	default "s4" if BR2_BOARD_YUZUKINEKO_PSRAM_S4
+	default "s3"

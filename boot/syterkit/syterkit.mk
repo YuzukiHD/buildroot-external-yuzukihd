@@ -4,7 +4,7 @@
 #
 ################################################################################
 
-SYTERKIT_VERSION = f95d29d611ce439a2510957b0f312b5b439f53b8
+SYTERKIT_VERSION = 0b762b4e0ab7472045e50850f3a2a6b012bc3aa9
 SYTERKIT_SITE = $(call github,YuzukiHD,SyterKit,$(SYTERKIT_VERSION))
 SYTERKIT_LICENSE = GPL-2.0+
 SYTERKIT_LICENSE_FILES = LICENSE
@@ -53,6 +53,18 @@ define SYTERKIT_INSTALL_IMAGES_CMDS
 		$(SYTERKIT_OUTPUT_DIR)/$(SYTERKIT_IMAGE) \
 		$(BINARIES_DIR)/$(notdir $(SYTERKIT_IMAGE))
 endef
+
+# SyterKit's board.dts carries the 32 MiB W958 (F101S4) dram_para table.
+# Replace it with the 16 MiB APS128M (F101S3) table when that board is
+# selected; the eFuse type detection still verifies the part at boot.
+ifeq ($(BR2_BOARD_YUZUKINEKO_PSRAM_S3),y)
+define SYTERKIT_APPLY_PSRAM_S3
+	$(APPLY_PATCHES) $(@D) \
+		$(BR2_EXTERNAL_YUZUKIHD_PATH)/board/yuzukihd/yuzukineko/patches \
+		syterkit-psram-s3.patch
+endef
+SYTERKIT_POST_PATCH_HOOKS += SYTERKIT_APPLY_PSRAM_S3
+endif
 
 ifeq ($(BR2_TARGET_SYTERKIT)$(BR_BUILDING),yy)
 ifeq ($(SYTERKIT_DEFCONFIG),)

@@ -3,3 +3,4 @@
 #
 
 source "$BR2_EXTERNAL_YUZUKIHD_PATH/boot/syterkit/Config.in"
+source "$BR2_EXTERNAL_YUZUKIHD_PATH/board/yuzukihd/yuzukineko/Config.in"

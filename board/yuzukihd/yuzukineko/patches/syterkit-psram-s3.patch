@@ -1,0 +1,30 @@
+--- a/boards/yuzukineko/board.dts
++++ b/boards/yuzukineko/board.dts
+@@ -32,21 +32,19 @@
+ 
+ 	memory@40000000 {
+ 		device_type = "memory";
+-		reg = <SUNXI_PSRAM_BASE 0x02000000>;
++		reg = <SUNXI_PSRAM_BASE 0x01000000>;
+ 	};
+ 
+ 	psram0: psram-controller {
+ 		compatible = "allwinner,sunxi-psram";
+ 		/*
+-		 * The dram_para table of the 32 MiB W958: clk type zq odt para1
+-		 * para2 mr0..mr3 tpr0..tpr13. 252 MHz with the UI delay training
+-		 * result baked in: dram_tpr4 = 0x9c099c09 and dram_tpr10 =
+-		 * 0x851d0000 (trained bit31 skips the scan at boot). The VCC-PSRAM
+-		 * rail needs C7 2.2 uF + C25 2.2 uF for 252 MHz stability.
++		 * The dram_para table of the 16 MiB APS128M: clk type zq odt
++		 * para1 para2 mr0..mr3 tpr0..tpr13. 252 MHz with ZQ 0x7bfbfb
++		 * and dram_tpr10 = 0x011d0000.
+ 		 */
+-		allwinner,psram-parameters = <252 8 0x7bfffb 0 0x20 0
++		allwinner,psram-parameters = <252 3 0x7bfbfb 0 0x10 0
+ 					      0 0 0 0
+-					      0 0 0 0 0x9c099c09 0 0 0 0 0 0x851d0000 0x00ff44ff 0 0>;
++					      0 0 0 0 0 0 0 0 0 0 0x011d0000 0 0 0>;
+ 		status = "okay";
+ 	};
+ 
