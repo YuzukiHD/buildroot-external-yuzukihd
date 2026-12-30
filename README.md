@@ -20,6 +20,26 @@ external.desc / Config.in / external.mk   BR2_EXTERNAL plumbing
 
 ## Boards
 
+### Avaota F1 (Allwinner V821 / sun300iw1p1)
+
+- Defconfig:
+  - `configs/yuzukihd_avaota-f1_defconfig` — Buildroot internal musl
+    toolchain (riscv32 ilp32); builds `images/sdcard.img` (FAT boot
+    partition with `opensbi.bin`, `Image`, `sunxi.dtb`, `amp_rv0.bin`
+    plus the ext4 rootfs) and `images/boot_spi.bin` (SyterKit A27L2
+    bootloader for SPI NOR offset 0).
+- Boot chain: SPI NOR SyterKit (YuzukiHD/SyterKit) -> SD card FAT
+  partition -> OpenSBI fw_dynamic (YuzukiHD/opensbi `sun300iw1`) ->
+  Linux (Allwinner-Technology/linux `sun300iw1-v821` with the
+  Allwinner-Technology/bsp sources from `package/allwinner-bsp`) rootfs
+  on `/dev/mmcblk0p2`.
+- WiFi: Linux `v821_smac` (cfg80211/nl80211) + E907 RTOS `amp_rv0.bin`
+  built in SMAC mode (V821B Y25 PHY library) + matched C35/v22 SiP
+  firmware from `package/v821-firmware`, plus `CONFIG_AW_TRNG=y` for
+  early CRNG seeding, with wpa_supplicant / wpa_cli / hostapd / iw /
+  wireless-regdb and `wifi-connect` on the target. See
+  `board/yuzukihd/avaota-f1/readme.txt` for details.
+
 ### YuzukiNeko (Allwinner SUN252I-F101)
 
 - Defconfigs:

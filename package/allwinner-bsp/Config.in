@@ -1,0 +1,32 @@
+config BR2_PACKAGE_ALLWINNER_BSP
+	bool "Allwinner BSP"
+	depends on BR2_LINUX_KERNEL
+	help
+	  Allwinner Linux Board Support Package (BSP) sources from
+	  https://github.com/Allwinner-Technology/bsp.
+
+	  The BSP is linked into the Linux kernel source tree as bsp/,
+	  providing the Allwinner platform and driver Kconfig/Kbuild
+	  files together with the SoC device tree includes.
+
+if BR2_PACKAGE_ALLWINNER_BSP
+
+choice
+	prompt "Allwinner BSP kernel configuration directory"
+	default BR2_PACKAGE_ALLWINNER_BSP_CONFIGS_LINUX_5_4_ANSC
+	help
+	  Select the directory under bsp/configs/ in the Allwinner BSP
+	  that matches the Linux kernel version being built. It provides
+	  the BSP device tree includes and kernel configuration fragments
+	  for that kernel release.
+
+config BR2_PACKAGE_ALLWINNER_BSP_CONFIGS_LINUX_5_4_ANSC
+	bool "linux-5.4-ansc"
+
+endchoice
+
+config BR2_PACKAGE_ALLWINNER_BSP_CONFIGS_DIR
+	string
+	default "linux-5.4-ansc" if BR2_PACKAGE_ALLWINNER_BSP_CONFIGS_LINUX_5_4_ANSC
+
+endif

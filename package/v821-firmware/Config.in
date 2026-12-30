@@ -1,0 +1,11 @@
+config BR2_PACKAGE_V821_FIRMWARE
+	bool "V821 firmware blobs"
+	depends on BR2_riscv
+	help
+	  Firmware blobs for the Allwinner V821 (sun300iw1p1) Avaota F1
+	  board: the integrated SiP WiFi firmware (boot_v821b.bin,
+	  fw_mac_v821b.bin, sdd_v821b.bin) and the E907 RTOS image
+	  (amp_rv0.bin).
+
+	  The WiFi and RTOS blobs come from the Allwinner V821 open SDK;
+	  see README in the package directory for provenance.

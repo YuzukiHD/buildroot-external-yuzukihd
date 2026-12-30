@@ -1,0 +1,21 @@
+Subject: [PATCH] dts: use the kernel generated autoconf header
+
+The BSP DTSI includes generated/autoconf.h through the SDK output path
+(out/<chip>/kernel/build/include/generated/autoconf.h). The standalone
+kernel build provides the same header at include/generated/autoconf.h
+and the DTS preprocessor already searches the kernel include directory,
+so include it from there.
+---
+
+diff --git a/configs/linux-5.4-ansc/sun300iw1p1.dtsi b/configs/linux-5.4-ansc/sun300iw1p1.dtsi
+--- a/configs/linux-5.4-ansc/sun300iw1p1.dtsi
++++ b/configs/linux-5.4-ansc/sun300iw1p1.dtsi
+@@ -16,7 +16,7 @@
+ #include <dt-bindings/spi/sunxi-spi.h>
+ #include <dt-bindings/gpio/sun300iw1-share-irq-dt.h>
+ #include <dt-bindings/amp-timestamp/amp-timestamp-dt.h>
+-#include "../../../out/v821/kernel/build/include/generated/autoconf.h"
++#include <generated/autoconf.h>
+ #ifdef CONFIG_CHIP_V821B
+ #include "sun300iw1p1-vf-v821b.dtsi"
+ #else

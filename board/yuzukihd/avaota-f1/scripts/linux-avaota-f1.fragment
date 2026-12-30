@@ -1,0 +1,42 @@
+# Linux config fragment for the Avaota F1 (Allwinner V821)
+#
+# The V821 SiP WiFi is driven by the Linux SMAC driver (cfg80211/mac80211
+# based, v821_smac.ko) which talks to the E907 RTOS PHY service over rpmsg
+# and loads the SiP firmware from /lib/firmware. The userspace stack is
+# standard nl80211 (wpa_supplicant / hostapd / iw).
+#
+# This mirrors Allwinner's "v821_smac" quick_config preset.
+# CONFIG_V821_FMAC_WLAN is not set
+# CONFIG_V821_FMAC_RPMSG is not set
+CONFIG_V821_SMAC_WLAN=m
+CONFIG_USE_V821_SIP_WIFI_T=y
+
+# cfg80211 stack and the crypto algorithms needed by WPA/WPA2
+CONFIG_CFG80211=y
+CONFIG_RFKILL=y
+CONFIG_CRYPTO_ARC4=y
+CONFIG_CRYPTO_AES=y
+CONFIG_CRYPTO_CCM=y
+CONFIG_CRYPTO_GCM=y
+CONFIG_CRYPTO_CMAC=y
+
+# Allwinner platform helpers used by the WiFi driver
+CONFIG_AW_RFKILL=y
+CONFIG_AW_SBI=y
+CONFIG_AW_MACADDR_MGT=y
+CONFIG_PM=y
+
+# Hardware TRNG (trng@42059000) seeds the kernel CRNG early enough for
+# WPA/WPA2 4-way handshakes in wpa_supplicant and hostapd.
+CONFIG_AW_TRNG=y
+
+# Avaota F1 carries V821B silicon (PRCM_ROM_REG != 0x2). This selects the
+# V821B pinctrl tables and the v821b WiFi firmware names in v821_smac;
+# sunxi_chips_init panics if the detected chip does not match.
+# CONFIG_CHIP_V821 is not set
+CONFIG_CHIP_V821B=y
+
+# Allow an initramfs to be loaded by the bootloader (used for RAM boot tests
+# and recovery; the normal root filesystem is the ext4 SD partition).
+CONFIG_BLK_DEV_INITRD=y
+CONFIG_RD_GZIP=y

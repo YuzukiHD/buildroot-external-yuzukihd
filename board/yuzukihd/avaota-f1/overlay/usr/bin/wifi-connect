@@ -1,0 +1,78 @@
+#!/bin/sh
+#
+# Configure and connect wlan0 to a WiFi network.
+#
+#   wifi-connect "<SSID>" "<passphrase>"   # WPA/WPA2/WPA3 PSK
+#   wifi-connect "<SSID>"                  # open network
+#
+# The network is written to /etc/wpa_supplicant.conf and applied at once
+# if wpa_supplicant is already running, otherwise S40wifi picks it up on
+# the next boot.
+
+set -e
+
+IFACE="${WIFI_IFACE:-wlan0}"
+COUNTRY="${WIFI_COUNTRY:-CN}"
+CONF="/etc/wpa_supplicant.conf"
+
+if [ $# -lt 1 ] || [ $# -gt 2 ]; then
+	echo "Usage: $0 <SSID> [PASSPHRASE]" >&2
+	exit 1
+fi
+
+SSID="$1"
+PASS="${2:-}"
+TMP="$(mktemp "${CONF}.XXXXXX")"
+
+{
+	echo "ctrl_interface=/run/wpa_supplicant"
+	echo "update_config=1"
+	echo "country=${COUNTRY}"
+	if [ -n "$PASS" ]; then
+		WPAPASS="$(command -v wpa_passphrase 2>/dev/null || true)"
+		if [ -z "$WPAPASS" ] && [ -x /usr/sbin/wpa_passphrase ]; then
+			WPAPASS=/usr/sbin/wpa_passphrase
+		fi
+		if [ -n "$WPAPASS" ]; then
+			"$WPAPASS" "$SSID" "$PASS"
+		else
+			echo "network={"
+			echo "	ssid=\"$SSID\""
+			echo "	psk=\"$PASS\""
+			echo "}"
+		fi
+	else
+		echo "network={"
+		echo "	ssid=\"$SSID\""
+		echo "	key_mgmt=NONE"
+		echo "}"
+	fi
+} > "$TMP"
+
+mv "$TMP" "$CONF"
+echo "Updated $CONF for SSID '$SSID'"
+
+# Make sure the interface and supplicant are up.
+if [ -e "/sys/class/net/$IFACE" ]; then
+	ip link set "$IFACE" up 2>/dev/null || true
+	if wpa_cli -i "$IFACE" ping >/dev/null 2>&1; then
+		wpa_cli -i "$IFACE" reconfigure >/dev/null
+		echo "Reconfigured running wpa_supplicant"
+	else
+		mkdir -p /run/wpa_supplicant
+		wpa_supplicant -B -D nl80211 -i "$IFACE" -c "$CONF" \
+			-O /run/wpa_supplicant
+		if [ -x /etc/wifi/wpa_action.sh ]; then
+			wpa_cli -B -i "$IFACE" -a /etc/wifi/wpa_action.sh \
+				>/dev/null 2>&1
+			sleep 1
+			if wpa_cli -i "$IFACE" status 2>/dev/null | \
+				grep -q "wpa_state=COMPLETED"; then
+				/etc/wifi/wpa_action.sh "$IFACE" CONNECTED
+			fi
+		fi
+		echo "Started wpa_supplicant"
+	fi
+else
+	echo "$IFACE not present yet; it will connect on next boot"
+fi

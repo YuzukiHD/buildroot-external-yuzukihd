@@ -1,0 +1,88 @@
+Subject: [PATCH] restore standalone kernel build include flags
+
+The BSP is also built as a separate tree against the Allwinner kernel
+repository. Restore the local include search paths and the ccflags
+spelling needed by the tracepoint headers and platform subdirectories
+when the BSP is linked into the kernel source tree.
+---
+
+diff --git a/drivers/gmac/Makefile b/drivers/gmac/Makefile
+--- a/drivers/gmac/Makefile
++++ b/drivers/gmac/Makefile
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: GPL-2.0-only
+-ccflag-y+= -DDYNAMIC_DEBUG_MODULE
++ccflags-y += -DDYNAMIC_DEBUG_MODULE
++CFLAGS_sunxi-gmac.o := -I$(src)
+ 
+ obj-$(CONFIG_AW_GMAC) += sunxi-gmac.o
+ obj-$(CONFIG_AW_GMAC_MDIO) += sunxi-mdio.o
+diff --git a/drivers/net/wireless/v821_fmac/Makefile b/drivers/net/wireless/v821_fmac/Makefile
+--- a/drivers/net/wireless/v821_fmac/Makefile
++++ b/drivers/net/wireless/v821_fmac/Makefile
+@@ -23,7 +23,7 @@
+ endif
+ 
+ EXTRA_CFLAGS += -Wno-error=date-time -Wno-date-time
+-EXTRA_CFLAGS += -I$(src)/include -I$(src)/os_dep -I$(src)/platform -I$(src)/test
++EXTRA_CFLAGS += -I$(src) -I$(src)/include -I$(src)/os_dep -I$(src)/platform -I$(src)/test
+ 
+ ifeq ($(CONFIG_PLATFORM_INTERFACE_RPBUF), y)
+ v821_fmac-$(CONFIG_PLATFORM_INTERFACE_RPBUF) += platform/xradio_rpbuf.o
+diff --git a/drivers/pcie/Makefile b/drivers/pcie/Makefile
+--- a/drivers/pcie/Makefile
++++ b/drivers/pcie/Makefile
+@@ -1,5 +1,5 @@
+ # SPDX-License-Identifier: GPL-2.0
+-ccflag-y += -DDYNAMIC_DEBUG_MODULE
++ccflags-y += -DDYNAMIC_DEBUG_MODULE
+ 
+ ccflags-y += -I $(srctree)/drivers/pci/
+ 
+diff --git a/drivers/riscv_pm/Makefile b/drivers/riscv_pm/Makefile
+--- a/drivers/riscv_pm/Makefile
++++ b/drivers/riscv_pm/Makefile
+@@ -1,3 +1,5 @@
+ # SPDX-License-Identifier: GPL-2.0-only
++ccflags-y += -I$(src)
++
+ obj-$(CONFIG_AW_RISCV_SUSPEND) += sunxi_riscv_pm.o
+ obj-$(CONFIG_AW_ANSC_STANDBY_DEBUG) += ae350_standby_debug.o
+diff --git a/drivers/sound/platform/Makefile b/drivers/sound/platform/Makefile
+--- a/drivers/sound/platform/Makefile
++++ b/drivers/sound/platform/Makefile
+@@ -4,6 +4,7 @@
+ #
+ # Copyright(c) 2022-2027 Allwinnertech Co., Ltd.
+ 
++ccflags-y += -I$(src)
+ ccflags-y += -I $(srctree)/bsp/drivers/sound/pa/
+ ccflags-y += -I $(srctree)/bsp/drivers/sound/adapter
+ ADPT_DIR := ../adapter
+diff --git a/drivers/usb/host/Makefile b/drivers/usb/host/Makefile
+--- a/drivers/usb/host/Makefile
++++ b/drivers/usb/host/Makefile
+@@ -3,6 +3,7 @@
+ # Makefile for the usb host drivers.
+ #
+ ccflags-y += -I $(srctree)/drivers/usb/host
++ccflags-y += -I $(srctree)/bsp/drivers/usb/host
+ 
+ obj-$(CONFIG_USB_EHCI_HCD_SUNXI)	+= ehci-sunxi.o
+ obj-$(CONFIG_USB_OHCI_HCD_SUNXI)	+= ohci-sunxi.o
+diff --git a/drivers/ve/cedar-ve/Makefile b/drivers/ve/cedar-ve/Makefile
+--- a/drivers/ve/cedar-ve/Makefile
++++ b/drivers/ve/cedar-ve/Makefile
+@@ -3,7 +3,8 @@
+ # Makefile for the kernel multimedia device drivers.
+ #
+ 
+-# ccflags-y += -I $(srctree)/drivers/media/cedar-ve
++# Platform sources include the common header from their subdirectory.
++ccflags-y += -I $(src)
+ ccflags-$(CONFIG_AW_VIDEO_DYNAMIC_DEBUG) += -DDYNAMIC_DEBUG_MODULE
+ 
+ obj-$(CONFIG_AW_VIDEO_ENCODER_DECODER) += sunxi-ve.o
+-- 
+2.47.0
+

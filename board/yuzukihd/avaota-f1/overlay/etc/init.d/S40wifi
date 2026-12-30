@@ -1,0 +1,113 @@
+#!/bin/sh
+#
+# Load the Allwinner V821 SiP WiFi driver (v821_smac, cfg80211/nl80211)
+# and bring up the wlan0 interface.
+#
+# The E907 remote core is auto-booted by the kernel remoteproc driver with
+# /lib/firmware/amp_rv0.bin before this script runs. The SiP firmware
+# (boot_v821b.bin / fw_mac_v821b.bin / sdd_v821b.bin) is loaded by
+# v821_smac.ko from /lib/firmware.
+#
+# If /etc/wpa_supplicant.conf contains one or more network= blocks,
+# wpa_supplicant and the wpa_cli DHCP action script are started as well.
+
+DRIVER=v821_smac
+IFACE=wlan0
+CONF=/etc/wpa_supplicant.conf
+ACTION=/etc/wifi/wpa_action.sh
+
+load_driver() {
+	# The SMAC driver talks to the E907 RTOS over rpmsg and its module
+	# init fails (leaving a dangling rpmsg driver) if the xradio_rpmsg
+	# channel has not been announced yet. The remoteproc auto-boot and
+	# the RTOS name-service announcement happen asynchronously, so wait
+	# for the rpmsg channel device to show up before loading the module.
+	i=0
+	while [ $i -lt 150 ]; do
+		ls /sys/bus/rpmsg/devices/ 2>/dev/null | grep -q "xradio_rpmsg" && break
+		usleep 100000
+		i=$((i + 1))
+	done
+
+	if lsmod | grep -q "^$DRIVER "; then
+		return 0
+	fi
+
+	if modprobe "$DRIVER" 2>/dev/null && lsmod | grep -q "^$DRIVER "; then
+		return 0
+	fi
+
+	# Fallback to insmod with the in-tree module path (modules.dep may
+	# not be usable if modprobe is unavailable).
+	MOD="$(find "/lib/modules/$(uname -r)" -name "$DRIVER.ko" 2>/dev/null | head -n 1)"
+	if [ -n "$MOD" ]; then
+		insmod "$MOD" 2>/dev/null && lsmod | grep -q "^$DRIVER " && return 0
+	fi
+
+	return 1
+}
+
+start() {
+	echo "Starting WiFi ($DRIVER)..."
+	if ! load_driver; then
+		echo "warning: could not load $DRIVER module"
+	fi
+
+	# Firmware load and rpmsg handshake are asynchronous; wait for wlan0.
+	i=0
+	while [ ! -e "/sys/class/net/$IFACE" ] && [ $i -lt 100 ]; do
+		usleep 100000
+		i=$((i + 1))
+	done
+	if [ ! -e "/sys/class/net/$IFACE" ]; then
+		echo "warning: $IFACE did not appear"
+		return 1
+	fi
+
+	[ -x /usr/sbin/rfkill ] && rfkill unblock all 2>/dev/null
+	ip link set "$IFACE" up
+
+	if [ -f "$CONF" ] && grep -q '^[[:space:]]*network=' "$CONF"; then
+		mkdir -p /run/wpa_supplicant
+		wpa_supplicant -B -D nl80211 -i "$IFACE" -c "$CONF" \
+			-O /run/wpa_supplicant
+		sleep 1
+		if [ -x "$ACTION" ]; then
+			wpa_cli -B -i "$IFACE" -a "$ACTION" >/dev/null 2>&1
+			# Catch a fast connection that completed before wpa_cli
+			# attached to the control interface.
+			sleep 1
+			if wpa_cli -i "$IFACE" status 2>/dev/null | \
+				grep -q "wpa_state=COMPLETED"; then
+				"$ACTION" "$IFACE" CONNECTED
+			fi
+		fi
+	fi
+	return 0
+}
+
+stop() {
+	wpa_cli -i "$IFACE" terminate >/dev/null 2>&1 || true
+	killall wpa_supplicant 2>/dev/null || true
+	killall udhcpc 2>/dev/null || true
+	rmmod "$DRIVER" 2>/dev/null || true
+}
+
+case "$1" in
+	start)
+		start
+		;;
+	stop)
+		stop
+		;;
+	restart|reload)
+		stop
+		start
+		;;
+	*)
+		echo "Usage: $0 {start|stop|restart}"
+		exit 1
+		;;
+esac
+
+exit $?

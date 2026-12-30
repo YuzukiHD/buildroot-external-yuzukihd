@@ -1,0 +1,16 @@
+# Busybox config fragment for Avaota F1
+# dhcp client for wlan0/wlan1 (started from the wpa_cli action script)
+CONFIG_UDHCPC=y
+CONFIG_FEATURE_UDHCPC_ARPING=y
+CONFIG_FEATURE_UDHCPC_SANITIZEOPT=y
+# ip / ifconfig helpers used by the wifi bring-up scripts
+CONFIG_IP=y
+CONFIG_IFCONFIG=y
+CONFIG_IPADDR=y
+CONFIG_IPLINK=y
+CONFIG_IPROUTE=y
+# process management used by the WiFi action script
+CONFIG_KILLALL=y
+# diagnostics
+CONFIG_PING=y
+CONFIG_WGET=y

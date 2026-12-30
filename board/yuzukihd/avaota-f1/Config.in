@@ -1,0 +1,12 @@
+config BR2_BOARD_AVAOTA_F1
+	bool "Avaota F1 (Allwinner V821)"
+	help
+	  Board support for the Avaota F1, a small RISC-V Linux SBC
+	  based on the Allwinner V821 (sun300iw1p1) SoC: Andes A27L2
+	  application core + XuanTie E907 MCU, 64 MiB DDR2, 16/32 MiB
+	  SPI NOR, TF card slot and an integrated 2.4 GHz SiP WiFi.
+
+	  The board boots with SyterKit from SPI NOR, which loads
+	  OpenSBI, the Linux Image and the device tree from the FAT
+	  boot partition of the SD card. The root filesystem lives on
+	  the second SD card partition.

@@ -1,0 +1,136 @@
+diff --git a/arch/riscv/kernel/module.c b/arch/riscv/kernel/module.c
+index 10b149df0..0a8dbb01e 100644
+--- a/arch/riscv/kernel/module.c
++++ b/arch/riscv/kernel/module.c
+@@ -267,6 +267,20 @@ static int apply_r_riscv_align_rela(struct module *me, u32 *location,
+ 	return -EINVAL;
+ }
+ 
++static int apply_r_riscv_add8_rela(struct module *me, u32 *location,
++				   Elf_Addr v)
++{
++	*(u8 *)location += (u8)v;
++	return 0;
++}
++
++static int apply_r_riscv_add16_rela(struct module *me, u32 *location,
++				    Elf_Addr v)
++{
++	*(u16 *)location += (u16)v;
++	return 0;
++}
++
+ static int apply_r_riscv_add32_rela(struct module *me, u32 *location,
+ 				    Elf_Addr v)
+ {
+@@ -274,6 +288,27 @@ static int apply_r_riscv_add32_rela(struct module *me, u32 *location,
+ 	return 0;
+ }
+ 
++static int apply_r_riscv_add64_rela(struct module *me, u32 *location,
++				    Elf_Addr v)
++{
++	*(u64 *)location += (u64)v;
++	return 0;
++}
++
++static int apply_r_riscv_sub8_rela(struct module *me, u32 *location,
++				   Elf_Addr v)
++{
++	*(u8 *)location -= (u8)v;
++	return 0;
++}
++
++static int apply_r_riscv_sub16_rela(struct module *me, u32 *location,
++				    Elf_Addr v)
++{
++	*(u16 *)location -= (u16)v;
++	return 0;
++}
++
+ static int apply_r_riscv_sub32_rela(struct module *me, u32 *location,
+ 				    Elf_Addr v)
+ {
+@@ -281,6 +316,61 @@ static int apply_r_riscv_sub32_rela(struct module *me, u32 *location,
+ 	return 0;
+ }
+ 
++static int apply_r_riscv_sub64_rela(struct module *me, u32 *location,
++				    Elf_Addr v)
++{
++	*(u64 *)location -= (u64)v;
++	return 0;
++}
++
++static int apply_r_riscv_sub6_rela(struct module *me, u32 *location,
++				   Elf_Addr v)
++{
++	u8 *byte = (u8 *)location;
++	u8 value = v;
++
++	*byte = (*byte - (value & 0x3f)) & 0x3f;
++	return 0;
++}
++
++static int apply_r_riscv_set6_rela(struct module *me, u32 *location,
++				   Elf_Addr v)
++{
++	u8 *byte = (u8 *)location;
++	u8 value = v;
++
++	*byte = (*byte & 0xc0) | (value & 0x3f);
++	return 0;
++}
++
++static int apply_r_riscv_set8_rela(struct module *me, u32 *location,
++				   Elf_Addr v)
++{
++	*(u8 *)location = (u8)v;
++	return 0;
++}
++
++static int apply_r_riscv_set16_rela(struct module *me, u32 *location,
++				    Elf_Addr v)
++{
++	*(u16 *)location = (u16)v;
++	return 0;
++}
++
++static int apply_r_riscv_set32_rela(struct module *me, u32 *location,
++				    Elf_Addr v)
++{
++	*(u32 *)location = (u32)v;
++	return 0;
++}
++
++static int apply_r_riscv_32_pcrel_rela(struct module *me, u32 *location,
++				       Elf_Addr v)
++{
++	*(u32 *)location = v - (Elf_Addr)location;
++	return 0;
++}
++
+ static int apply_r_riscv_10_pcrel_rela(struct module *me, u32 *location,
+ 				       Elf_Addr v)
+ {
+@@ -320,8 +410,20 @@ static int (*reloc_handlers_rela[]) (struct module *me, u32 *location,
+ 	[R_RISCV_CALL]			= apply_r_riscv_call_rela,
+ 	[R_RISCV_RELAX]			= apply_r_riscv_relax_rela,
+ 	[R_RISCV_ALIGN]			= apply_r_riscv_align_rela,
++	[R_RISCV_ADD8]			= apply_r_riscv_add8_rela,
++	[R_RISCV_ADD16]			= apply_r_riscv_add16_rela,
+ 	[R_RISCV_ADD32]			= apply_r_riscv_add32_rela,
++	[R_RISCV_ADD64]			= apply_r_riscv_add64_rela,
++	[R_RISCV_SUB8]			= apply_r_riscv_sub8_rela,
++	[R_RISCV_SUB16]			= apply_r_riscv_sub16_rela,
+ 	[R_RISCV_SUB32]			= apply_r_riscv_sub32_rela,
++	[R_RISCV_SUB64]			= apply_r_riscv_sub64_rela,
++	[R_RISCV_SUB6]			= apply_r_riscv_sub6_rela,
++	[R_RISCV_SET6]			= apply_r_riscv_set6_rela,
++	[R_RISCV_SET8]			= apply_r_riscv_set8_rela,
++	[R_RISCV_SET16]			= apply_r_riscv_set16_rela,
++	[R_RISCV_SET32]			= apply_r_riscv_set32_rela,
++	[R_RISCV_32_PCREL]		= apply_r_riscv_32_pcrel_rela,
+ };
+ 
+ static int (*reloc_handlers_rela_nds(unsigned int type)) (struct module * me,
