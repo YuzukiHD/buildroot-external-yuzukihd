@@ -4,7 +4,7 @@
 #
 ################################################################################
 
-SYTERKIT_VERSION = 28ffd5932c132059e477df636b136ba2e4a475c6
+SYTERKIT_VERSION = 838ceaf12523c2de00bc465f357bbc194e1b0f11
 SYTERKIT_SITE = $(call github,YuzukiHD,SyterKit,$(SYTERKIT_VERSION))
 SYTERKIT_LICENSE = GPL-2.0+
 SYTERKIT_LICENSE_FILES = LICENSE

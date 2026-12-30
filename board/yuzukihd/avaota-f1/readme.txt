@@ -73,7 +73,7 @@ Source components
            I-cache; OpenSBI enabling the D-cache is required for normal
            Linux speed).
   SyterKit https://github.com/YuzukiHD/SyterKit (pinned commit
-           28ffd593...). Its boot app loads Image, DTB, OpenSBI fw_dynamic
+           838ceaf12...). Its boot app loads Image, DTB, OpenSBI fw_dynamic
            and amp_rv0.bin from the FAT boot partition, starts the E907
            and enters OpenSBI.
   Blobs    package/v821-firmware: SiP WiFi firmware (boot_v821b.bin,
