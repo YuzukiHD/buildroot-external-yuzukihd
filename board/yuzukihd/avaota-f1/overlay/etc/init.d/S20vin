@@ -1,0 +1,59 @@
+#!/bin/sh
+#
+# Load the Allwinner VIN driver, videobuf2 dependencies and the GC2083
+# sensor module in the order used by the vendor SDK (S00mpp).
+#
+
+MODULES_DIR="/lib/modules/$(uname -r)"
+
+load_mod() {
+	if [ -f "$MODULES_DIR/$1.ko" ] || [ -f "$MODULES_DIR/kernel/$2/$1.ko" ]; then
+		insmod "$(find "$MODULES_DIR" -name "$1.ko" 2>/dev/null | head -n 1)" 2>/dev/null || \
+			modprobe "$1" 2>/dev/null || true
+	else
+		modprobe "$1" 2>/dev/null || true
+	fi
+}
+
+start() {
+	echo "Loading VIN modules..."
+	for m in videobuf2-common videobuf2-memops videobuf2-dma-contig \
+		 videobuf2-v4l2 vin_io; do
+		load_mod "$m"
+	done
+	load_mod gc2083_mipi
+	load_mod vin_v4l2
+	load_mod sunxi-ve
+	if [ -e /dev/video0 ]; then
+		echo "VIN capture device /dev/video0 ready"
+	else
+		echo "warning: /dev/video0 not present after loading VIN modules"
+	fi
+	if [ -e /dev/cedar_dev ]; then
+		echo "VE hardware codec device /dev/cedar_dev ready"
+	fi
+}
+
+stop() {
+	for m in sunxi-ve vin_v4l2 gc2083_mipi vin_io videobuf2-v4l2 \
+		 videobuf2-dma-contig videobuf2-memops videobuf2-common; do
+		rmmod "$m" 2>/dev/null || true
+	done
+}
+
+case "$1" in
+	start|"")
+		start
+		;;
+	stop)
+		stop
+		;;
+	restart|reload)
+		stop
+		start
+		;;
+	*)
+		echo "Usage: $0 {start|stop|restart}"
+		exit 1
+esac
+exit $?

@@ -1,0 +1,180 @@
+#!/bin/sh
+#
+# Bring up the configfs composite USB gadget with UVC (webcam) + FunctionFS ADB,
+# start adbd and the idle UVC responder daemon (camera-capture --uvc).
+#
+# When no host application is streaming UVC, camera-capture --uvc only keeps the
+# UVC gadget V4L2 node open (activating the USB function) and holds zero VIN,
+# ISP, or VE resources, so standalone camera-capture / --hw-jpeg / --h264 work
+# freely alongside ADB.
+#
+
+G=/sys/kernel/config/usb_gadget/g1
+FFS=/dev/usb-ffs/adb
+ADBD_PID=/run/adbd.pid
+UVC_PID=/run/uvc-daemon.pid
+
+setup_uvc_function() {
+	U="$G/functions/uvc.usb0"
+	[ -d "$U" ] && return 0
+
+	mkdir -p "$U"
+	# Match sunxi_udc ep3-iso 1024-byte FIFO (PIO-safe High-Speed ISOC).
+	echo 1024 > "$U/streaming_maxpacket" 2>/dev/null || true
+	echo 1 > "$U/streaming_interval" 2>/dev/null || true
+	echo 0 > "$U/streaming_maxburst" 2>/dev/null || true
+
+	# Frame 1: 1920x1080 MJPEG @ 15 fps (666666 * 100ns)
+	mkdir -p "$U/streaming/mjpeg/m/1080p"
+	echo 1920 > "$U/streaming/mjpeg/m/1080p/wWidth"
+	echo 1080 > "$U/streaming/mjpeg/m/1080p/wHeight"
+	echo 666666 > "$U/streaming/mjpeg/m/1080p/dwFrameInterval"
+	echo 666666 > "$U/streaming/mjpeg/m/1080p/dwDefaultFrameInterval"
+	echo 8000000 > "$U/streaming/mjpeg/m/1080p/dwMinBitRate"
+	echo 48000000 > "$U/streaming/mjpeg/m/1080p/dwMaxBitRate"
+	echo 1048576 > "$U/streaming/mjpeg/m/1080p/dwMaxVideoFrameBufferSize"
+
+	# Frame 2: 1280x720 MJPEG @ 15 fps
+	mkdir -p "$U/streaming/mjpeg/m/720p"
+	echo 1280 > "$U/streaming/mjpeg/m/720p/wWidth"
+	echo 720 > "$U/streaming/mjpeg/m/720p/wHeight"
+	echo 666666 > "$U/streaming/mjpeg/m/720p/dwFrameInterval"
+	echo 666666 > "$U/streaming/mjpeg/m/720p/dwDefaultFrameInterval"
+	echo 4000000 > "$U/streaming/mjpeg/m/720p/dwMinBitRate"
+	echo 24000000 > "$U/streaming/mjpeg/m/720p/dwMaxBitRate"
+	echo 786432 > "$U/streaming/mjpeg/m/720p/dwMaxVideoFrameBufferSize"
+
+	mkdir -p "$U/streaming/header/h"
+	ln -s "$U/streaming/mjpeg/m" "$U/streaming/header/h/m"
+	ln -s "$U/streaming/header/h" "$U/streaming/class/fs/h"
+	ln -s "$U/streaming/header/h" "$U/streaming/class/hs/h"
+	ln -s "$U/streaming/header/h" "$U/streaming/class/ss/h"
+
+	mkdir -p "$U/control/header/h"
+	ln -s "$U/control/header/h" "$U/control/class/fs/h"
+	ln -s "$U/control/header/h" "$U/control/class/ss/h"
+}
+
+stop() {
+	if [ -f "$UVC_PID" ]; then
+		kill "$(cat "$UVC_PID")" 2>/dev/null || true
+		rm -f "$UVC_PID"
+	fi
+	if [ -f "$ADBD_PID" ]; then
+		kill "$(cat "$ADBD_PID")" 2>/dev/null || true
+		rm -f "$ADBD_PID"
+	fi
+	if [ -w "$G/UDC" ]; then
+		echo "" > "$G/UDC" 2>/dev/null || true
+	fi
+}
+
+start() {
+	echo "Starting ADB+UVC composite gadget..."
+	mkdir -p /dev/pts /dev/usb-ffs/adb /system/bin /run
+	mount -t devpts devpts /dev/pts 2>/dev/null || true
+	[ -e /system/bin/sh ] || ln -s /bin/sh /system/bin/sh
+
+	mkdir -p /sys/kernel/config
+	mount -t configfs none /sys/kernel/config 2>/dev/null || true
+
+	if [ -d "$G" ]; then
+		[ -w "$G/UDC" ] && echo "" > "$G/UDC" 2>/dev/null || true
+	else
+		mkdir -p "$G"
+		echo 0x18d1 > "$G/idVendor"
+		echo 0xd002 > "$G/idProduct"
+		echo 0xef > "$G/bDeviceClass"
+		echo 0x02 > "$G/bDeviceSubClass"
+		echo 0x01 > "$G/bDeviceProtocol"
+		mkdir -p "$G/strings/0x409"
+		echo "YuzukiHD" > "$G/strings/0x409/manufacturer"
+		echo "Avaota F1 ADB+UVC" > "$G/strings/0x409/product"
+		echo "AvaotaF1-20080411" > "$G/strings/0x409/serialnumber"
+	fi
+
+	if [ ! -d "$G/configs/c.1" ]; then
+		mkdir -p "$G/configs/c.1"
+		echo 0xc0 > "$G/configs/c.1/bmAttributes"
+		echo 500 > "$G/configs/c.1/MaxPower"
+		mkdir -p "$G/configs/c.1/strings/0x409"
+		echo "ADB+UVC" > "$G/configs/c.1/strings/0x409/configuration"
+	fi
+
+	# Optional UVC function (requires CONFIG_USB_CONFIGFS_F_UVC=y)
+	HAVE_UVC=0
+	if setup_uvc_function 2>/dev/null; then
+		[ -e "$G/configs/c.1/01_uvc.usb0" ] || \
+			ln -s "$G/functions/uvc.usb0" "$G/configs/c.1/01_uvc.usb0"
+		HAVE_UVC=1
+	fi
+
+	[ -d "$G/functions/ffs.adb" ] || mkdir -p "$G/functions/ffs.adb"
+	[ -e "$G/configs/c.1/02_ffs.adb" ] || \
+		ln -s "$G/functions/ffs.adb" "$G/configs/c.1/02_ffs.adb"
+
+	if ! grep -qs " $FFS " /proc/mounts; then
+		mount -t functionfs adb "$FFS" || {
+			echo "Failed to mount functionfs on $FFS"
+			return 1
+		}
+	fi
+
+	adbd >/tmp/adbd.log 2>&1 &
+	echo $! > "$ADBD_PID"
+
+	udc=$(ls /sys/class/udc 2>/dev/null | head -n 1)
+	if [ -z "$udc" ]; then
+		echo "warning: no UDC found"
+		return 0
+	fi
+
+	i=0
+	while [ $i -lt 50 ]; do
+		# Wait until adbd has written FunctionFS descriptors (ep1 appears).
+		if [ -e "$FFS/ep1" ]; then
+			if echo "$udc" > "$G/UDC" 2>/dev/null; then
+				if [ "$HAVE_UVC" = "1" ]; then
+					# Open UVC V4L2 node so f_uvc calls usb_function_activate().
+					if [ -x /mnt/tf/camera-capture-pext ] && [ -f /mnt/tf/pext_person_320x192_v21_ipc_qat.pnn ]; then
+						/mnt/tf/camera-capture-pext --uvc --pnn /mnt/tf/pext_person_320x192_v21_ipc_qat.pnn --conf 0.45 >/tmp/uvc.log 2>&1 &
+						echo $! > "$UVC_PID"
+						usleep 300000
+					elif [ -x /usr/bin/camera-capture ]; then
+						/usr/bin/camera-capture --uvc >/tmp/uvc.log 2>&1 &
+						echo $! > "$UVC_PID"
+						usleep 200000
+					fi
+				fi
+				# Force sunxi OTG manager into USB device mode so host enumerates gadget.
+				for usbc in /sys/devices/platform/soc@2002000/*usbc0*; do
+					[ -r "$usbc/usb_device" ] && cat "$usbc/usb_device" >/dev/null 2>&1 || true
+				done
+				echo "ADB+UVC gadget bound to $udc"
+				return 0
+			fi
+		fi
+		usleep 100000
+		i=$((i + 1))
+	done
+	echo "warning: could not bind ADB+UVC gadget to $udc"
+	return 0
+}
+
+case "$1" in
+	start|"")
+		start
+		;;
+	stop)
+		stop
+		;;
+	restart|reload)
+		stop
+		sleep 1
+		start
+		;;
+	*)
+		echo "Usage: $0 {start|stop|restart}"
+		exit 1
+esac
+exit $?

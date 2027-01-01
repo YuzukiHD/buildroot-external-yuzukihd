@@ -1,0 +1,42 @@
+From: YuzukiHD <dev@yuzukihd.local>
+Subject: [PATCH] a27l2: match Andes vendor GCC 10 multilib/ABI when available
+
+Allwinner's vendor Andes GCC 10.4.0 toolchains come in two layouts:
+- glibc (nds32le-linux-glibc-v5d): provides soft-float libgcc.a under
+  the @march=rv32imacxandes@mabi=ilp32 multilib.
+- musl (nds32le-linux-musl-v5d): built with --disable-multilib and only
+  provides libgcc.a for -march=rv32imafdcxandes -mabi=ilp32d.
+
+Select the matching -march/-mabi pair automatically while preserving the
+standard rv32imafc_zicsr_zifencei / ilp32 flags for upstream toolchains.
+---
+ arch/riscv/cpu/a27l2/Makefile | 14 ++++++++++++--
+ 1 file changed, 12 insertions(+), 2 deletions(-)
+
+diff --git a/arch/riscv/cpu/a27l2/Makefile b/arch/riscv/cpu/a27l2/Makefile
+index 1111111..2222222 100644
+--- a/arch/riscv/cpu/a27l2/Makefile
++++ b/arch/riscv/cpu/a27l2/Makefile
+@@ -4,10 +4,20 @@ obj-$(CONFIG_APP_SRAM) += start.o
+ obj-$(CONFIG_APP_DRAM) += start.o
+ obj-y += cache.o timer.o
+ 
+-KBUILD_CFLAGS += -march=rv32imafc_zicsr_zifencei -mabi=ilp32 \
++A27L2_MULTILIB := $(shell $(CROSS_COMPILE)gcc --print-multi-lib 2>/dev/null)
++A27L2_MACHINE := $(shell $(CROSS_COMPILE)gcc -dumpmachine 2>/dev/null)
++ifneq ($(findstring rv32imacxandes,$(A27L2_MULTILIB)),)
++A27L2_ARCH_FLAGS := -march=rv32imacxandes -mabi=ilp32
++else ifeq ($(A27L2_MACHINE),riscv32-linux-musl)
++A27L2_ARCH_FLAGS := -march=rv32imafdcxandes -mabi=ilp32d
++else
++A27L2_ARCH_FLAGS := -march=rv32imafc_zicsr_zifencei -mabi=ilp32
++endif
++
++KBUILD_CFLAGS += $(A27L2_ARCH_FLAGS) \
+ 	-mcmodel=medlow -mstrict-align \
+ 	$(call unquote,$(CONFIG_ARCH_EXTRA_CFLAG))
+-KBUILD_AFLAGS += -march=rv32imafc_zicsr_zifencei -mabi=ilp32 \
++KBUILD_AFLAGS += $(A27L2_ARCH_FLAGS) \
+ 	-mcmodel=medlow -mstrict-align \
+ 	$(call unquote,$(CONFIG_ARCH_EXTRA_CFLAG))
+ KBUILD_LDFLAGS += -m elf32lriscv

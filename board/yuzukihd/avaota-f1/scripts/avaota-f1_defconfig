@@ -17,11 +17,7 @@ CONFIG_CC_OPTIMIZE_FOR_SIZE=y
 CONFIG_EXPERT=y
 CONFIG_BPF_SYSCALL=y
 CONFIG_ARCH_RV32I=y
-# Buildroot's GCC/binutils support the standard RISC-V ISA, while this
-# 5.4-era Kconfig default enables the old unversioned xandes spelling.
-# The V821 Andes platform support remains enabled; only compiler emission of
-# the vendor extension is disabled for a portable Buildroot toolchain.
-# CONFIG_RISCV_ANDES is not set
+CONFIG_RISCV_ANDES=y
 # CONFIG_PMA is not set
 CONFIG_CMDLINE="earlyprintk=sunxi-uart,0x42500000 loglevel=8 initcall_debug=1 console=ttyS0,115200 init=/init"
 CONFIG_CPU_FREQ=y

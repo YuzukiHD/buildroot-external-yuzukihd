@@ -1,0 +1,70 @@
+#!/bin/sh
+#
+# Mount the TF card FAT32 partition as /mnt/tf (keep the existing data
+# intact; camera captures are stored in /mnt/tf/camera).
+#
+
+MOUNTPOINT=/mnt/tf
+DEV=/dev/mmcblk0p1
+
+start() {
+	mkdir -p "$MOUNTPOINT" || return 1
+	i=0
+	while [ ! -b "$DEV" ] && [ ! -b /dev/mmcblk0 ] && [ $i -lt 50 ]; do
+		usleep 100000
+		i=$((i + 1))
+	done
+	if [ ! -b "$DEV" ] && [ -b /dev/mmcblk0 ]; then
+		DEV=/dev/mmcblk0
+	fi
+	if [ ! -b "$DEV" ]; then
+		echo "TF card $DEV not found"
+		return 0
+	fi
+	if ! grep -qs " $MOUNTPOINT " /proc/mounts; then
+		if ! mount -t vfat -o rw,shortname=mixed "$DEV" "$MOUNTPOINT"; then
+			if command -v fsck.fat >/dev/null 2>&1; then
+				fsck.fat -a "$DEV" || true
+				mount -t vfat -o rw,shortname=mixed "$DEV" "$MOUNTPOINT" || {
+					echo "Failed to mount $DEV on $MOUNTPOINT"
+					return 1
+				}
+			else
+				echo "Failed to mount $DEV on $MOUNTPOINT"
+				return 1
+			fi
+		fi
+	fi
+	if grep -qs " $MOUNTPOINT vfat ro," /proc/mounts; then
+		umount "$MOUNTPOINT" 2>/dev/null || true
+		if command -v fsck.fat >/dev/null 2>&1; then
+			fsck.fat -a "$DEV" || true
+		fi
+		mount -t vfat -o rw,shortname=mixed "$DEV" "$MOUNTPOINT" || true
+	fi
+	mkdir -p "$MOUNTPOINT/camera"
+	return 0
+}
+
+stop() {
+	if grep -qs " $MOUNTPOINT " /proc/mounts; then
+		umount "$MOUNTPOINT" 2>/dev/null || true
+	fi
+}
+
+case "$1" in
+	start|"")
+		start
+		;;
+	stop)
+		stop
+		;;
+	restart|reload)
+		stop
+		start
+		;;
+	*)
+		echo "Usage: $0 {start|stop|restart}"
+		exit 1
+esac
+exit $?

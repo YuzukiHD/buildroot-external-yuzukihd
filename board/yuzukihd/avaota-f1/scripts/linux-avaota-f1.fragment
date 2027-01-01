@@ -40,3 +40,24 @@ CONFIG_CHIP_V821B=y
 # and recovery; the normal root filesystem is the ext4 SD partition).
 CONFIG_BLK_DEV_INITRD=y
 CONFIG_RD_GZIP=y
+
+# Expose /dev/i2c-* for sensor bus diagnostics and support UTF-8 filenames on vfat.
+CONFIG_I2C_CHARDEV=y
+CONFIG_NLS_UTF8=y
+
+# Avaota F1 carries a 16 MiB SPI NOR flash on spif0; disable SPINAND so
+# sunxi-spif registers sunxi_spif_nor_register() instead of sunxi_spif_nand_register().
+CONFIG_MTD=y
+CONFIG_MTD_BLOCK=y
+# CONFIG_AW_MTD_SPINAND is not set
+CONFIG_AW_MTD_SPI_NOR_5_4=y
+CONFIG_OVERLAY_FS=y
+
+# Start in userspace/ondemand governor instead of jumping straight to max OPP on boot.
+# CONFIG_CPU_FREQ_DEFAULT_GOV_PERFORMANCE is not set
+CONFIG_CPU_FREQ_DEFAULT_GOV_USERSPACE=y
+
+# USB Video Class (UVC) Gadget for composite ADB + UVC webcam streaming
+CONFIG_USB_CONFIGFS_F_UVC=y
+CONFIG_USB_F_UVC=y
+CONFIG_VIDEOBUF2_VMALLOC=y

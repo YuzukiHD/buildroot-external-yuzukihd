@@ -1,0 +1,48 @@
+#!/bin/sh
+#
+# Capture one image after boot using the VIN + ISP + OpenCV tool and store
+# it on the TF card as /mnt/tf/camera/capture.jpg.  This runs in the
+# background so it does not delay the login prompt or adbd.
+#
+
+LOG=/tmp/camera-capture.log
+
+start() {
+	if [ -x /usr/bin/camera-capture ]; then
+		(
+			i=0
+			while [ ! -e /dev/video0 ] && [ $i -lt 30 ]; do
+				usleep 100000
+				i=$((i + 1))
+			done
+			if [ -e /dev/video0 ] && grep -qs " /mnt/tf " /proc/mounts; then
+				/usr/bin/camera-capture >"$LOG" 2>&1
+				sync
+			else
+				echo "skip capture: video0 or /mnt/tf not ready" >"$LOG"
+			fi
+		) &
+	fi
+}
+
+stop() {
+	killall camera-capture 2>/dev/null || true
+}
+
+case "$1" in
+	start|"")
+		start
+		;;
+	stop)
+		stop
+		;;
+	restart|reload)
+		stop
+		sleep 1
+		start
+		;;
+	*)
+		echo "Usage: $0 {start|stop|restart}"
+		exit 1
+esac
+exit $?

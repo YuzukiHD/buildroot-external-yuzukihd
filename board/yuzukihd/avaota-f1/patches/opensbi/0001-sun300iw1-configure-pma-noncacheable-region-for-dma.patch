@@ -1,0 +1,42 @@
+From: YuzukiHD <dev@yuzukihd.local>
+Subject: [PATCH] sun300iw1: configure Andes PMA entry 15 for non-cacheable DMA alias
+
+Allwinner's Linux 5.4 kernel for sun300iw1 (V821) sets PA[32] (pa_msb) on
+uncached DMA and ioremap_nocache() mappings (0x1_0000_0000..0x1_ffff_ffff).
+Match the vendor opensbi_sun300iw1p1.bin by configuring Andes PMA entry 15
+as NAPOT Memory Non-Cacheable Bufferable (pmacfg3[31:24] = 0x0f,
+pmaaddr15 = 0x5fffffff) before enabling the A27L2 L1/L2 caches.
+---
+--- a/platform/generic/allwinner/sun300iw1.c
++++ b/platform/generic/allwinner/sun300iw1.c
+@@ -69,6 +69,22 @@
+ 	return plmt_cold_timer_init(&plmt);
+ }
+ 
++static void sun300iw1_setup_pma(void)
++{
++	unsigned long pmacfg3;
++
++	/*
++	 * Configure Andes PMA entry 15 as NAPOT Memory Non-Cacheable
++	 * Bufferable covering PA[32]=1 (0x1_0000_0000..0x1_ffff_ffff),
++	 * matching Allwinner's pa_msb DMA/ioremap alias and vendor OpenSBI.
++	 */
++	__asm__ volatile("csrr %0, 0xbc3" : "=r"(pmacfg3));
++	pmacfg3 = (pmacfg3 & 0x00ffffffUL) | 0x0f000000UL;
++	__asm__ volatile("csrw 0xbc3, %0" : : "r"(pmacfg3) : "memory");
++	__asm__ volatile("csrw 0xbdf, %0" : : "r"(0x5fffffffUL) : "memory");
++	__asm__ volatile("fence iorw, iorw" : : : "memory");
++}
++
+ static void sun300iw1_enable_caches(void)
+ {
+ 	unsigned long mcache_ctl, mmisc_ctl;
+@@ -120,6 +136,7 @@
+ 	int rc;
+ 
+ 	if (cold_boot) {
++		sun300iw1_setup_pma();
+ 		sun300iw1_enable_caches();
+ 
+ 		plicsw.addr = SUN300IW1_PLICSW_BASE;
