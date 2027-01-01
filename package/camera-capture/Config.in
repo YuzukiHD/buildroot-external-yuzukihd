@@ -1,0 +1,10 @@
+config BR2_PACKAGE_CAMERA_CAPTURE
+	bool "camera-capture"
+	depends on BR2_PACKAGE_OPENCV4
+	depends on BR2_PACKAGE_LIBAWISPAPI
+	depends on BR2_PACKAGE_LIBCEDARC
+	depends on BR2_TOOLCHAIN_HAS_THREADS
+	help
+	  V821 VIN + ISP camera capture utility.  Supports software OpenCV
+	  JPEG/PNG encoding as well as Allwinner V821 CedarC VE hardware
+	  JPEG (--hw-jpeg) and hardware H.264 (--h264) encoding.

@@ -1,0 +1,9 @@
+config BR2_PACKAGE_LIBAWISPAPI
+	bool "libAWIspApi"
+	depends on !BR2_STATIC_LIBS
+	help
+	  Allwinner V821 ISP control library (libAWIspApi) and the V821
+	  userspace ISP tuning library taken from the Tina V821 SDK.
+
+	  The library drives the VIN ISP through V4L2/media device ioctls
+	  and selects the GC2083 tuning parameters at runtime.

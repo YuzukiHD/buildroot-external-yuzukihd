@@ -1,0 +1,11 @@
+config BR2_PACKAGE_LIBCEDARC
+	bool "libcedarc"
+	depends on !BR2_STATIC_LIBS
+	help
+	  Allwinner V821 (sun300iw1) hardware video/JPEG codec library
+	  (libcedarc_mpp) from the Tina V821 SDK.
+
+	  Provides libVE, libMemAdapter, libcdc_base, libvenc_base,
+	  libvenc_common, libvenc_h264, libvenc_jpeg, libvencoder,
+	  libvideoengine, libawmjpegplus, and libvdecoder for driving
+	  /dev/cedar_dev and /dev/ion.
