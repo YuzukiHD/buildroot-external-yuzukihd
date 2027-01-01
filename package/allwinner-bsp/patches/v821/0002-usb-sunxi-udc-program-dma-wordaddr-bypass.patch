@@ -1,0 +1,62 @@
+From: YuzukiHD <yuzukitsuru@yuzukihd.top>
+Date: Thu, 1 Jan 2027 10:15:00 +0800
+Subject: [PATCH] usb: sunxi_udc: program USBC_REG_DMA_WORDADD_BYPASS on sun300iw1
+
+On Allwinner sun300iw1 (V821), USBC_REG_o_DMA_WORDADD_BYPASS (offset
+0x05c0, bit 0) resets to 0 (word-address mode, where hardware shifts
+USBC_REG_DMA_SDRAM_ADD left by 2 bits before hitting MBUS). Allwinner's
+closed-source opensbi_sun300iw1p1 binary hides `writel(1, 0x441005c0)`
+inside the proprietary SBI_EXT_AWBASE ecall `sunxi_usb_ctrl(11, ...)`,
+leaving open-source OpenSBI builds with 0x441005c0 = 0 and corrupting
+all >= 512 B DMA transfers.
+
+sunxi_udc.c already parses `aw,dma_wordaddr_bypass` from the device tree
+and copies it into `struct dma_config_t`, but never writes the register.
+Program `USBC_REG_DMA_WORDADD_BYPASS` on CONFIG_ARCH_SUN300IW1 when the
+DT property is set so UDC inner DMA works natively with upstream OpenSBI.
+
+Signed-off-by: YuzukiHD <yuzukitsuru@yuzukihd.top>
+---
+ drivers/usb/sunxi_usb/udc/sunxi_udc.c     | 7 +++++++
+ drivers/usb/sunxi_usb/udc/sunxi_udc_dma.c | 8 ++++++++
+ 2 files changed, 15 insertions(+)
+
+diff --git a/drivers/usb/sunxi_usb/udc/sunxi_udc.c b/drivers/usb/sunxi_usb/udc/sunxi_udc.c
+index 7767d8aa..3f8c2a11 100644
+--- a/drivers/usb/sunxi_usb/udc/sunxi_udc.c
++++ b/drivers/usb/sunxi_usb/udc/sunxi_udc.c
+@@ -3443,6 +3443,13 @@ static void sunxi_udc_enable(struct sunxi_udc *dev)
+ 
+ 	/* new features of dma, choose which mode to use here, you can refer to the spec.*/
+ 	sunxi_usb_ctrl(11, (u32)dev);
++
++#if IS_ENABLED(CONFIG_ARCH_SUN300IW1)
++	if (g_sunxi_udc_io.dma_wordaddr_bypass != (__u32)DMA_ADDR_INVALID) {
++		USBC_Writel(g_sunxi_udc_io.dma_wordaddr_bypass & 1U,
++			USBC_REG_DMA_WORDADD_BYPASS(g_sunxi_udc_io.usb_vbase));
++	}
++#endif
+ }
+ 
+ static void sunxi_udc_disable(struct sunxi_udc *dev)
+diff --git a/drivers/usb/sunxi_usb/udc/sunxi_udc_dma.c b/drivers/usb/sunxi_usb/udc/sunxi_udc_dma.c
+index fb88a4c6..b74d9e20 100644
+--- a/drivers/usb/sunxi_usb/udc/sunxi_udc_dma.c
++++ b/drivers/usb/sunxi_usb/udc/sunxi_udc_dma.c
+@@ -155,6 +155,14 @@ void sunxi_dma_set_config(dm_hdl_t dma_hdl, struct dma_config_t *pcfg)
+ 	USBC_Writel(reg_value,
+ 		USBC_REG_DMA_CHAN_CFN(pchan->reg_base, pcfg->dma_num));
+ 
++#if IS_ENABLED(CONFIG_ARCH_SUN300IW1)
++	/* wordaddr bypass (0: word-addr << 2, 1: byte-addr) */
++	if (pcfg->dma_wordaddr_bypass != (~(__u32)0)) {
++		USBC_Writel(pcfg->dma_wordaddr_bypass & 1U,
++			USBC_REG_DMA_WORDADD_BYPASS(pchan->reg_base));
++	}
++#endif
++
+ 	/* address */
+ 	USBC_Writel(pcfg->dma_sdram_str_addr,
+ 		USBC_REG_DMA_SDRAM_ADD(pchan->reg_base, pcfg->dma_num));
+-- 
+2.34.1

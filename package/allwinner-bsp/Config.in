@@ -12,6 +12,23 @@ config BR2_PACKAGE_ALLWINNER_BSP
 if BR2_PACKAGE_ALLWINNER_BSP
 
 choice
+	prompt "Allwinner BSP target chip"
+	default BR2_PACKAGE_ALLWINNER_BSP_CHIP_V821
+	help
+	  Select the target Allwinner SoC. Chip-specific BSP patches under
+	  package/allwinner-bsp/patches/<chip>/ are applied automatically
+	  when patching the BSP tree.
+
+config BR2_PACKAGE_ALLWINNER_BSP_CHIP_V821
+	bool "V821 (sun300iw1)"
+
+endchoice
+
+config BR2_PACKAGE_ALLWINNER_BSP_CHIP
+	string
+	default "v821" if BR2_PACKAGE_ALLWINNER_BSP_CHIP_V821
+
+choice
 	prompt "Allwinner BSP kernel configuration directory"
 	default BR2_PACKAGE_ALLWINNER_BSP_CONFIGS_LINUX_5_4_ANSC
 	help
